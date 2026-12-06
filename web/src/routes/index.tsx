@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useLocation } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -86,7 +86,9 @@ function Albums() {
 }
 
 function SearchBox() {
-  const { q = '' } = Route.useSearch()
+  // The location changes as a navigation starts; the route's search, only
+  // once its loader is done, which would undo what was typed meanwhile.
+  const q = useLocation({ select: (location) => location.search.q }) ?? ''
   const navigate = Route.useNavigate()
   const [value, setValue] = useState(q)
 
