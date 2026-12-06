@@ -18,7 +18,11 @@ const albumsQuery = ({ q = '', page = 1 }: Search) =>
 
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>): Search => ({
-    q: typeof search.q === 'string' && search.q ? search.q : undefined,
+    // The URL's values are parsed as JSON, so ?q=2017 comes as a number.
+    q:
+      (typeof search.q === 'string' && search.q) || typeof search.q === 'number'
+        ? String(search.q)
+        : undefined,
     page:
       typeof search.page === 'number' && Number.isInteger(search.page) && search.page > 1
         ? search.page
