@@ -151,3 +151,21 @@ def test_get_album_art_none_embedded(client: TestClient, beets: Beets, music: Pa
     assert versioned.status_code == unversioned.status_code == 404
     assert "immutable" in versioned.headers["cache-control"]
     assert "cache-control" not in unversioned.headers
+
+
+def test_album_list_and_page_agree_on_the_first_track(
+    client: TestClient, beets: Beets, music: Path
+) -> None:
+    folder = music / "Various" / "Mix"
+    folder.mkdir(parents=True)
+    items = []
+    # Untagged positions: the artist alone would order these Z, then A.
+    for artist in ["Z", "A"]:
+        path = folder / f"{artist}.mp3"
+        path.write_bytes(SILENCE)
+        items.append(Item(album="Mix", artist=artist, track=0, path=bytes(path)))
+    album = beets.lib.add_album(items)
+
+    listed = client.get("/api/albums", params={"q": "Mix"}).json()["albums"][0]
+
+    assert listed["art_version"] == art_version(client, album)

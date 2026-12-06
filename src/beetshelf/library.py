@@ -119,8 +119,9 @@ class Beets:
             album = self.lib.get_album(album_id)
             if album is None:
                 return None
-            # By position: the default item sort starts with the artist.
-            items = sorted(album.items(), key=lambda item: (item.disc, item.track))
+            # By position, as _tracks orders them: the default item sort starts
+            # with the artist.
+            items = sorted(album.items(), key=lambda item: (item.disc, item.track, item.id))
             return AlbumDetail(
                 **asdict(_summary(album, len(items), items[0].filepath if items else None)),
                 label=album.label,
@@ -150,7 +151,7 @@ class Beets:
         with self.lib.transaction() as tx:
             rows = tx.query(
                 f"SELECT album_id, path FROM items WHERE album_id IN ({marks}) "  # noqa: S608
-                "ORDER BY disc, track",
+                "ORDER BY disc, track, id",
                 album_ids,
             )
         to_path = Item._type("path").from_sql
