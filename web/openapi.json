@@ -1,0 +1,79 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "beetshelf",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/status": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Get Status",
+        "operationId": "get_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LibraryStatus": {
+        "properties": {
+          "albums": {
+            "type": "integer",
+            "title": "Albums"
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items"
+          },
+          "directory": {
+            "type": "string",
+            "title": "Directory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "albums",
+          "items",
+          "directory"
+        ],
+        "title": "LibraryStatus"
+      },
+      "Status": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "beets_version": {
+            "type": "string",
+            "title": "Beets Version"
+          },
+          "library": {
+            "$ref": "#/components/schemas/LibraryStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "beets_version",
+          "library"
+        ],
+        "title": "Status"
+      }
+    }
+  }
+}

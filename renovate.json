@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "lockFileMaintenance": { "enabled": true },
+  "nix": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "Pre-1.0, with breaking changes in minor releases",
+      "matchPackageNames": ["@hey-api/openapi-ts"],
+      "rangeStrategy": "pin"
+    },
+    {
+      "description": "The importer API changes between minor releases",
+      "matchPackageNames": ["beets"],
+      "matchUpdateTypes": ["minor", "major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

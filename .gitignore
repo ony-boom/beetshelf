@@ -1,0 +1,23 @@
+# python
+__pycache__/
+*.py[cod]
+/.venv/
+/dist/
+/.coverage
+/htmlcov/
+/.pytest_cache/
+/.ruff_cache/
+
+# built by `pnpm build` in web/, shipped in the wheel
+/src/beetshelf/static/
+
+# web
+node_modules/
+*.tsbuildinfo
+
+# nix
+/result*
+/.direnv/
+
+/.idea/
+.DS_Store

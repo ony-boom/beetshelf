@@ -1,0 +1,32 @@
+# Run by prek (`just setup` installs it), or pre-commit.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format
+        language: system
+        types: [python]
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --fix
+        language: system
+        types: [python]
+      - id: ty
+        name: ty
+        entry: uv run --locked ty check
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: uv-lock
+        name: uv.lock is current
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+      - id: web
+        name: oxfmt, oxlint
+        entry: sh -c 'pnpm --dir web format && pnpm --dir web lint'
+        language: system
+        files: ^web/
+        pass_filenames: false
