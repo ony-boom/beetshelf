@@ -7,6 +7,7 @@ import { listAlbumsOptions } from '@/client/@tanstack/react-query.gen'
 import { Cover } from '@/components/cover'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ApiError } from '@/lib/api'
 
 const PAGE_SIZE = 60
 
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/')({
         : undefined,
   }),
   loaderDeps: ({ search }) => search,
-  // Prefetch only: a bad query shows under the search box, not as a page error.
+  // Prefetch only: errors show under the search box, not as a page error.
   loader: ({ context, deps }) => context.queryClient.query(albumsQuery(deps)).catch(() => {}),
   component: Albums,
 })
@@ -34,8 +35,6 @@ function Albums() {
   const { data, error, isPlaceholderData } = useQuery({
     ...albumsQuery(search),
     placeholderData: keepPreviousData,
-    // A bad query fails the same way every time.
-    retry: false,
   })
 
   return (
@@ -43,7 +42,9 @@ function Albums() {
       <SearchBox />
       {error && (
         <p className="text-sm text-destructive">
-          {typeof error.detail === 'string' ? error.detail : 'Invalid search'}
+          {error instanceof ApiError && error.status === 400
+            ? error.message
+            : `Couldn't load albums: ${error instanceof Error ? error.message : 'unknown error'}`}
         </p>
       )}
       {data &&
