@@ -37,7 +37,8 @@ function Album() {
   const { albumId } = Route.useParams()
   const { data: album } = useSuspenseQuery(albumQuery(albumId))
   const discs = new Set(album.items.map((track) => track.disc)).size > 1
-  const tags = [...album.albumtypes, ...album.genres]
+  // A genre can repeat an album type, as "soundtrack" does.
+  const tags = [...new Set([...album.albumtypes, ...album.genres])]
 
   return (
     <div className="space-y-8">
