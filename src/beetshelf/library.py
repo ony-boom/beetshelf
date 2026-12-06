@@ -14,10 +14,17 @@ from pathlib import Path
 from beets import config, plugins
 from beets.dbcore import InvalidQueryError
 from beets.library import Album, Item, Library
+from mediafile import ImageType, MediaFile, UnreadableFileError
 
 
 class QueryError(ValueError):
     """A query beets can't parse."""
+
+
+@dataclass(frozen=True, slots=True)
+class EmbeddedArt:
+    data: bytes
+    mime_type: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -35,8 +42,9 @@ class AlbumSummary:
     year: int | None
     albumtypes: list[str]
     tracks: int
-    # Changes with the cover file, so its URL can be cached for good. None
-    # without one.
+    # Changes with the cover, so its URL can be cached for good. From the
+    # cover file, or else the first track, which may or may not embed one.
+    # None with neither.
     art_version: str | None
 
 
@@ -100,9 +108,9 @@ class Beets:
             except InvalidQueryError as e:
                 raise QueryError(str(e)) from e
             albums = list(islice(results, offset, offset + limit))
-            counts = self._track_counts([_id(album) for album in albums])
+            tracks = self._tracks([_id(album) for album in albums])
             return AlbumPage(
-                albums=[_summary(album, counts.get(_id(album), 0)) for album in albums],
+                albums=[_summary(album, *tracks.get(_id(album), (0, None))) for album in albums],
                 total=len(results),
             )
 
@@ -114,7 +122,7 @@ class Beets:
             # By position: the default item sort starts with the artist.
             items = sorted(album.items(), key=lambda item: (item.disc, item.track))
             return AlbumDetail(
-                **asdict(_summary(album, len(items))),
+                **asdict(_summary(album, len(items), items[0].filepath if items else None)),
                 label=album.label,
                 country=album.country,
                 genres=list(album.genres),
@@ -123,26 +131,37 @@ class Beets:
                 items=[_track(item) for item in items],
             )
 
-    def art(self, album_id: int) -> Path | None:
+    def art(self, album_id: int) -> Path | EmbeddedArt | None:
+        """The album's cover file, or else the cover its first track embeds."""
         with self.lib.music_dir_context():
             album = self.lib.get_album(album_id)
-            path = album.art_filepath if album else None
-        return path if path and path.is_file() else None
+            if album is None:
+                return None
+            if (path := album.art_filepath) and path.is_file():
+                return path
+            first = self._tracks([album_id]).get(album_id)
+        return _embedded_art(first[1]) if first else None
 
-    def _track_counts(self, album_ids: list[int]) -> dict[int, int]:
+    def _tracks(self, album_ids: list[int]) -> dict[int, tuple[int, Path]]:
+        """Each album's number of tracks, and its first one."""
         if not album_ids:
             return {}
         marks = ",".join("?" * len(album_ids))
         with self.lib.transaction() as tx:
             rows = tx.query(
-                f"SELECT album_id, COUNT(*) FROM items WHERE album_id IN ({marks}) "  # noqa: S608
-                "GROUP BY album_id",
+                f"SELECT album_id, path FROM items WHERE album_id IN ({marks}) "  # noqa: S608
+                "ORDER BY disc, track",
                 album_ids,
             )
-        return {album_id: count for album_id, count in rows}
+        to_path = Item._type("path").from_sql
+        tracks: dict[int, tuple[int, Path]] = {}
+        for album_id, path in rows:
+            count, first = tracks.get(album_id, (0, None))
+            tracks[album_id] = (count + 1, first or Path(os.fsdecode(to_path(path))))
+        return tracks
 
 
-def _summary(album: Album, tracks: int) -> AlbumSummary:
+def _summary(album: Album, tracks: int, first: Path | None) -> AlbumSummary:
     return AlbumSummary(
         id=_id(album),
         album=album.album,
@@ -150,8 +169,20 @@ def _summary(album: Album, tracks: int) -> AlbumSummary:
         year=album.year or None,
         albumtypes=list(album.albumtypes),
         tracks=tracks,
-        art_version=_file_version(album.art_filepath),
+        art_version=_file_version(album.art_filepath) or _file_version(first),
     )
+
+
+def _embedded_art(path: Path) -> EmbeddedArt | None:
+    try:
+        images = MediaFile(path).images or []
+    except (OSError, UnreadableFileError):
+        return None
+    front = [image for image in images if image.type == ImageType.front]
+    image = (front or images or [None])[0]
+    if image is None or not image.data:
+        return None
+    return EmbeddedArt(image.data, image.mime_type or "application/octet-stream")
 
 
 def _file_version(path: Path | None) -> str | None:

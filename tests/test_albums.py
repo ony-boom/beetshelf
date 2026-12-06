@@ -4,6 +4,7 @@ import pytest
 from beets.library import Album, Item
 from fastapi.testclient import TestClient
 from inline_snapshot import snapshot
+from mediafile import Image, ImageType, MediaFile
 
 from beetshelf.library import Beets
 
@@ -85,7 +86,14 @@ def test_get_album_missing_is_404(client: TestClient) -> None:
     assert client.get("/api/albums/99").status_code == 404
 
 
-def test_get_album_art(client: TestClient, beets: Beets, her: Album, music: Path) -> None:
+def art_version(client: TestClient, album: Album) -> str | None:
+    return client.get(f"/api/albums/{album.id}").json()["art_version"]
+
+
+def test_get_album_art_from_cover_file(
+    client: TestClient, beets: Beets, her: Album, music: Path
+) -> None:
+    assert art_version(client, her) is None
     assert client.get(f"/api/albums/{her.id}/art").status_code == 404
 
     cover = music / "BTS" / "Her" / "cover.jpg"
@@ -94,14 +102,52 @@ def test_get_album_art(client: TestClient, beets: Beets, her: Album, music: Path
         her.artpath = bytes(cover)
         her.store()
 
-    def art_version() -> str | None:
-        return client.get("/api/albums", params={"q": "her"}).json()["albums"][0]["art_version"]
-
-    version = art_version()
+    version = art_version(client, her)
     assert version
-    art = client.get(f"/api/albums/{her.id}/art")
+    art = client.get(f"/api/albums/{her.id}/art", params={"v": version})
     assert art.content == b"jpeg"
     assert "immutable" in art.headers["cache-control"]
 
     cover.write_bytes(b"a new jpeg")
-    assert art_version() not in {None, version}
+    assert art_version(client, her) not in {None, version}
+
+
+# A few frames of silence: enough of an MP3 to carry tags.
+SILENCE = (b"\xff\xfb\x90\x00" + bytes(413)) * 10
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(16)
+
+
+def add_mp3_album(beets: Beets, music: Path, cover: bytes | None) -> Album:
+    path = music / "Joni Mitchell" / "Blue" / "01.mp3"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(SILENCE)
+    if cover:
+        tags = MediaFile(path)
+        tags.images = [Image(b"other", type=ImageType.back), Image(cover, type=ImageType.front)]
+        tags.save()
+    return beets.lib.add_album([Item(album="Blue", track=1, path=bytes(path))])
+
+
+def test_get_album_art_embedded_in_first_track(
+    client: TestClient, beets: Beets, music: Path
+) -> None:
+    album = add_mp3_album(beets, music, cover=PNG)
+
+    art = client.get(f"/api/albums/{album.id}/art", params={"v": art_version(client, album)})
+
+    assert art.headers["content-type"] == "image/png"
+    assert art.content == PNG
+
+
+def test_get_album_art_none_embedded(client: TestClient, beets: Beets, music: Path) -> None:
+    album = add_mp3_album(beets, music, cover=None)
+    # Not known until the track is read, when the cover is asked for.
+    version = art_version(client, album)
+    assert version
+
+    versioned = client.get(f"/api/albums/{album.id}/art", params={"v": version})
+    unversioned = client.get(f"/api/albums/{album.id}/art")
+
+    assert versioned.status_code == unversioned.status_code == 404
+    assert "immutable" in versioned.headers["cache-control"]
+    assert "cache-control" not in unversioned.headers

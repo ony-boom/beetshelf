@@ -3,6 +3,7 @@
   buildPythonApplication,
   hatchling,
   beets,
+  mediafile,
   fastapi,
   pydantic,
   pydantic-settings,
@@ -33,6 +34,7 @@ buildPythonApplication {
   build-system = [hatchling];
   dependencies = [
     beets
+    mediafile
     fastapi
     pydantic
     pydantic-settings

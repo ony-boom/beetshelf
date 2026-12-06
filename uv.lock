@@ -73,6 +73,7 @@ source = { editable = "." }
 dependencies = [
     { name = "beets" },
     { name = "fastapi" },
+    { name = "mediafile" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "structlog" },
@@ -103,6 +104,7 @@ test = [
 requires-dist = [
     { name = "beets", specifier = ">=2.14.1,<2.15" },
     { name = "fastapi", specifier = ">=0.141" },
+    { name = "mediafile", specifier = ">=0.17" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pydantic-settings", specifier = ">=2.10" },
     { name = "structlog", specifier = ">=26.1" },

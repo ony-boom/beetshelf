@@ -1,11 +1,12 @@
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from beetshelf.api.deps import BeetsDep
 from beetshelf.api.errors import responses
-from beetshelf.library import AlbumDetail, AlbumPage, QueryError
+from beetshelf.library import AlbumDetail, AlbumPage, EmbeddedArt, QueryError
 
 router = APIRouter(prefix="/albums", tags=["albums"])
 
@@ -30,9 +31,23 @@ def get_album(beets: BeetsDep, album_id: int) -> AlbumDetail:
     return album
 
 
-@router.get("/{album_id}/art", response_class=FileResponse, responses=responses(404))
-def get_album_art(beets: BeetsDep, album_id: int) -> FileResponse:
-    if (path := beets.art(album_id)) is None:
-        raise HTTPException(status_code=404)
-    # The UI adds the cover's version to the URL, so a URL never changes content.
-    return FileResponse(path, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+@router.get(
+    "/{album_id}/art",
+    response_class=Response,
+    responses={200: {"content": {"image/*": {}}}, **responses(404)},
+)
+def get_album_art(
+    beets: BeetsDep,
+    album_id: int,
+    v: Annotated[str | None, Query(description="The album's `art_version`")] = None,
+) -> Response:
+    # A versioned URL's answer never changes, a 404 included: a new cover is a
+    # new version.
+    headers = {"Cache-Control": "public, max-age=31536000, immutable"} if v else {}
+    match beets.art(album_id):
+        case Path() as path:
+            return FileResponse(path, headers=headers)
+        case EmbeddedArt(data, mime_type):
+            return Response(data, media_type=mime_type, headers=headers)
+        case None:
+            return JSONResponse({"detail": "No cover"}, status_code=404, headers=headers)

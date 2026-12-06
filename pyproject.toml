@@ -20,6 +20,8 @@ classifiers = [
 dependencies = [
   # The importer API changes between minor releases.
   "beets>=2.14.1,<2.15",
+  # Reads covers embedded in tracks; beets uses it for its tags.
+  "mediafile>=0.17",
   "fastapi>=0.141",
   "pydantic>=2.13",
   "pydantic-settings>=2.10",

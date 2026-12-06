@@ -337,7 +337,14 @@ export type GetAlbumArtData = {
          */
         album_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * V
+         *
+         * The album's `art_version`
+         */
+        v?: string | null;
+    };
     url: '/api/albums/{album_id}/art';
 };
 

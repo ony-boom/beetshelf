@@ -172,11 +172,32 @@
               "type": "integer",
               "title": "Album Id"
             }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The album's `art_version`",
+              "title": "V"
+            },
+            "description": "The album's `art_version`"
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "content": {
+              "image/*": {}
+            }
           },
           "404": {
             "content": {
