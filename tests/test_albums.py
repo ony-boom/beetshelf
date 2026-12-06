@@ -94,8 +94,14 @@ def test_get_album_art(client: TestClient, beets: Beets, her: Album, music: Path
         her.artpath = bytes(cover)
         her.store()
 
-    listed = client.get("/api/albums", params={"q": "her"}).json()["albums"][0]
-    assert listed["art_version"] == cover.stat().st_mtime_ns // 1_000_000
+    def art_version() -> str | None:
+        return client.get("/api/albums", params={"q": "her"}).json()["albums"][0]["art_version"]
+
+    version = art_version()
+    assert version
     art = client.get(f"/api/albums/{her.id}/art")
     assert art.content == b"jpeg"
     assert "immutable" in art.headers["cache-control"]
+
+    cover.write_bytes(b"a new jpeg")
+    assert art_version() not in {None, version}

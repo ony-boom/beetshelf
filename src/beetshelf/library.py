@@ -5,6 +5,7 @@ Since beets 2.10, item paths resolve against a context variable set only in
 the thread that opened the library, so methods reading paths bind it first.
 """
 
+import hashlib
 import os
 from dataclasses import asdict, dataclass
 from itertools import islice
@@ -34,8 +35,9 @@ class AlbumSummary:
     year: int | None
     albumtypes: list[str]
     tracks: int
-    # The cover file's mtime, so its URL changes with it. None without one.
-    art_version: int | None
+    # Changes with the cover file, so its URL can be cached for good. None
+    # without one.
+    art_version: str | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -141,11 +143,6 @@ class Beets:
 
 
 def _summary(album: Album, tracks: int) -> AlbumSummary:
-    art = album.art_filepath
-    try:
-        art_version = art.stat().st_mtime_ns // 1_000_000 if art else None
-    except OSError:
-        art_version = None
     return AlbumSummary(
         id=_id(album),
         album=album.album,
@@ -153,8 +150,20 @@ def _summary(album: Album, tracks: int) -> AlbumSummary:
         year=album.year or None,
         albumtypes=list(album.albumtypes),
         tracks=tracks,
-        art_version=art_version,
+        art_version=_file_version(album.art_filepath),
     )
+
+
+def _file_version(path: Path | None) -> str | None:
+    # The path too: album ids are reused, and a copied cover keeps its mtime.
+    if path is None:
+        return None
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    key = os.fsencode(path) + f"\0{stat.st_mtime_ns}\0{stat.st_size}".encode()
+    return hashlib.blake2b(key, digest_size=8).hexdigest()
 
 
 def _track(item: Item) -> Track:

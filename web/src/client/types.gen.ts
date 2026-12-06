@@ -35,7 +35,7 @@ export type AlbumDetail = {
     /**
      * Art Version
      */
-    art_version: number | null;
+    art_version: string | null;
     /**
      * Label
      */
@@ -107,7 +107,7 @@ export type AlbumSummary = {
     /**
      * Art Version
      */
-    art_version: number | null;
+    art_version: string | null;
 };
 
 /**
