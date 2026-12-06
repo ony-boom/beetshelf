@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm exec vite build --outDir /static
 
-FROM python:3.14-slim-trixie AS build
+FROM python:3.15-slim-trixie AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /bin/
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_NO_DEV=1
 WORKDIR /app
@@ -21,7 +21,7 @@ COPY src ./src
 COPY --from=web /static ./src/beetshelf/static
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-editable
 
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 COPY --from=build /app/.venv /app/.venv
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 # Same layout as linuxserver/beets, so its /config works as is.
