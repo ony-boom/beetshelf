@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetStatusData, GetStatusResponses } from './types.gen';
+import type { GetAlbumArtData, GetAlbumArtErrors, GetAlbumArtResponses, GetAlbumData, GetAlbumErrors, GetAlbumResponses, GetStatusData, GetStatusResponses, ListAlbumsData, ListAlbumsErrors, ListAlbumsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,3 +22,18 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Get Status
  */
 export const getStatus = <ThrowOnError extends boolean = false>(options?: Options<GetStatusData, ThrowOnError>): RequestResult<GetStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetStatusResponses, unknown, ThrowOnError>({ url: '/api/status', ...options });
+
+/**
+ * List Albums
+ */
+export const listAlbums = <ThrowOnError extends boolean = false>(options?: Options<ListAlbumsData, ThrowOnError>): RequestResult<ListAlbumsResponses, ListAlbumsErrors, ThrowOnError> => (options?.client ?? client).get<ListAlbumsResponses, ListAlbumsErrors, ThrowOnError>({ url: '/api/albums', ...options });
+
+/**
+ * Get Album
+ */
+export const getAlbum = <ThrowOnError extends boolean = false>(options: Options<GetAlbumData, ThrowOnError>): RequestResult<GetAlbumResponses, GetAlbumErrors, ThrowOnError> => (options.client ?? client).get<GetAlbumResponses, GetAlbumErrors, ThrowOnError>({ url: '/api/albums/{album_id}', ...options });
+
+/**
+ * Get Album Art
+ */
+export const getAlbumArt = <ThrowOnError extends boolean = false>(options: Options<GetAlbumArtData, ThrowOnError>): RequestResult<GetAlbumArtResponses, GetAlbumArtErrors, ThrowOnError> => (options.client ?? client).get<GetAlbumArtResponses, GetAlbumArtErrors, ThrowOnError>({ url: '/api/albums/{album_id}/art', ...options });

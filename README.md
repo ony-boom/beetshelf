@@ -3,10 +3,9 @@
 A web UI for a [beets](https://beets.io) music library: browse it, import into
 it, and fix what an unattended import got wrong, without a terminal.
 
-> **Status:** skeleton. The app runs and reports on your library; the
-> features below are planned.
+> **Status:** early. Browsing works; the rest is planned.
 
-- Browse the library, and edit tags.
+- Browse the library (done), and edit tags.
 - An inbox of new downloads: pick a MusicBrainz match, paste a release, or
   import as is.
 - See what an unattended (`quiet`) import skipped, and why.

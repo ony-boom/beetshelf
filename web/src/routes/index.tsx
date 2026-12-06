@@ -1,31 +1,169 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { cn } from 'cn'
+import { useEffect, useState, type ReactNode } from 'react'
 
-import { getStatusOptions } from '@/client/@tanstack/react-query.gen'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { listAlbumsOptions } from '@/client/@tanstack/react-query.gen'
+import { Cover } from '@/components/cover'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+
+const PAGE_SIZE = 60
+
+type Search = { q?: string; page?: number }
+
+const albumsQuery = ({ q = '', page = 1 }: Search) =>
+  listAlbumsOptions({ query: { q, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE } })
 
 export const Route = createFileRoute('/')({
-  loader: ({ context }) =>
-    context.queryClient.query({ ...getStatusOptions(), staleTime: 'static' }),
-  component: Home,
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    q: typeof search.q === 'string' && search.q ? search.q : undefined,
+    page:
+      typeof search.page === 'number' && Number.isInteger(search.page) && search.page > 1
+        ? search.page
+        : undefined,
+  }),
+  loaderDeps: ({ search }) => search,
+  // Prefetch only: a bad query shows under the search box, not as a page error.
+  loader: ({ context, deps }) => context.queryClient.query(albumsQuery(deps)).catch(() => {}),
+  component: Albums,
 })
 
-function Home() {
-  const { data } = useSuspenseQuery(getStatusOptions())
+function Albums() {
+  const search = Route.useSearch()
+  const { data, error, isPlaceholderData } = useQuery({
+    ...albumsQuery(search),
+    placeholderData: keepPreviousData,
+    // A bad query fails the same way every time.
+    retry: false,
+  })
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Library</CardTitle>
-        <CardDescription className="font-mono">{data.library.directory}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-1">
-        <p>
-          {data.library.albums} albums, {data.library.items} tracks
+    <div className="space-y-6">
+      <SearchBox />
+      {error && (
+        <p className="text-sm text-destructive">
+          {typeof error.detail === 'string' ? error.detail : 'Invalid search'}
         </p>
-        <p className="text-sm text-muted-foreground">
-          beetshelf {data.version}, beets {data.beets_version}
-        </p>
-      </CardContent>
-    </Card>
+      )}
+      {data &&
+        (data.total === 0 ? (
+          <p className="text-muted-foreground">
+            {search.q ? 'No albums match.' : 'The library has no albums yet.'}
+          </p>
+        ) : (
+          <>
+            <ul
+              className={cn(
+                'grid grid-cols-2 gap-x-4 gap-y-6 transition-opacity sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6',
+                isPlaceholderData && 'opacity-60',
+              )}
+            >
+              {data.albums.map((album) => (
+                <li key={album.id}>
+                  <Link
+                    to="/albums/$albumId"
+                    params={{ albumId: album.id }}
+                    className="group block space-y-2"
+                  >
+                    <Cover album={album} className="transition-opacity group-hover:opacity-80" />
+                    <div className="text-sm leading-snug">
+                      <p className="truncate font-medium">{album.album || 'Untitled'}</p>
+                      <p className="truncate text-muted-foreground">
+                        {album.albumartist}
+                        {album.year && ` · ${album.year}`}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Pager page={search.page ?? 1} total={data.total} />
+          </>
+        ))}
+    </div>
+  )
+}
+
+function SearchBox() {
+  const { q = '' } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const [value, setValue] = useState(q)
+
+  // Follow back and forward, without undoing what's being typed.
+  const [seen, setSeen] = useState(q)
+  if (q !== seen) {
+    setSeen(q)
+    if (q !== value.trim()) setValue(q)
+  }
+
+  useEffect(() => {
+    const next = value.trim()
+    const timer = setTimeout(() => {
+      if (next !== q) void navigate({ search: { q: next || undefined }, replace: true })
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [value, q, navigate])
+
+  return (
+    <Input
+      type="search"
+      value={value}
+      onChange={(event) => setValue(event.target.value)}
+      placeholder="Search, or a beets query: albumartist:bts year:2015..2018"
+      aria-label="Search albums"
+      autoFocus
+    />
+  )
+}
+
+function Pager({ page, total }: { page: number; total: number }) {
+  const pages = Math.ceil(total / PAGE_SIZE)
+  const first = (page - 1) * PAGE_SIZE + 1
+  const last = Math.min(page * PAGE_SIZE, total)
+  return (
+    <nav className="flex items-center justify-between text-sm text-muted-foreground">
+      <span>
+        {pages > 1 && `${first.toLocaleString()}–${last.toLocaleString()} of `}
+        {total.toLocaleString()} albums
+      </span>
+      {pages > 1 && (
+        <div className="flex gap-2">
+          <PageLink page={page - 1} disabled={page <= 1}>
+            Previous
+          </PageLink>
+          <PageLink page={page + 1} disabled={page >= pages}>
+            Next
+          </PageLink>
+        </div>
+      )}
+    </nav>
+  )
+}
+
+function PageLink({
+  page,
+  disabled,
+  children,
+}: {
+  page: number
+  disabled: boolean
+  children: ReactNode
+}) {
+  if (disabled) {
+    return (
+      <Button variant="outline" size="sm" disabled>
+        {children}
+      </Button>
+    )
+  }
+  return (
+    <Link
+      from={Route.fullPath}
+      search={(prev) => ({ ...prev, page: page > 1 ? page : undefined })}
+      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+    >
+      {children}
+    </Link>
   )
 }

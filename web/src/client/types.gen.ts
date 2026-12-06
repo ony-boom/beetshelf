@@ -5,6 +5,134 @@ export type ClientOptions = {
 };
 
 /**
+ * AlbumDetail
+ */
+export type AlbumDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Album
+     */
+    album: string;
+    /**
+     * Albumartist
+     */
+    albumartist: string;
+    /**
+     * Year
+     */
+    year: number | null;
+    /**
+     * Albumtypes
+     */
+    albumtypes: Array<string>;
+    /**
+     * Tracks
+     */
+    tracks: number;
+    /**
+     * Art Version
+     */
+    art_version: number | null;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Genres
+     */
+    genres: Array<string>;
+    /**
+     * Mb Albumid
+     */
+    mb_albumid: string;
+    /**
+     * Path
+     */
+    path: string | null;
+    /**
+     * Items
+     */
+    items: Array<Track>;
+};
+
+/**
+ * AlbumPage
+ */
+export type AlbumPage = {
+    /**
+     * Albums
+     */
+    albums: Array<AlbumSummary>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * AlbumSummary
+ */
+export type AlbumSummary = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Album
+     */
+    album: string;
+    /**
+     * Albumartist
+     */
+    albumartist: string;
+    /**
+     * Year
+     */
+    year: number | null;
+    /**
+     * Albumtypes
+     */
+    albumtypes: Array<string>;
+    /**
+     * Tracks
+     */
+    tracks: number;
+    /**
+     * Art Version
+     */
+    art_version: number | null;
+};
+
+/**
+ * HTTPError
+ *
+ * The body FastAPI sends with an `HTTPException`.
+ */
+export type HttpError = {
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * LibraryStatus
  */
 export type LibraryStatus = {
@@ -37,6 +165,76 @@ export type Status = {
     library: LibraryStatus;
 };
 
+/**
+ * Track
+ */
+export type Track = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Disc
+     */
+    disc: number;
+    /**
+     * Track
+     */
+    track: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Artist
+     */
+    artist: string;
+    /**
+     * Length
+     */
+    length: number;
+    /**
+     * Format
+     */
+    format: string;
+    /**
+     * Bitrate
+     */
+    bitrate: number;
+    /**
+     * Path
+     */
+    path: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+};
+
 export type GetStatusData = {
     body?: never;
     path?: never;
@@ -52,3 +250,113 @@ export type GetStatusResponses = {
 };
 
 export type GetStatusResponse = GetStatusResponses[keyof GetStatusResponses];
+
+export type ListAlbumsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         *
+         * A beets query, as for `beet ls -a`
+         */
+        q?: string;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/albums';
+};
+
+export type ListAlbumsErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpError;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAlbumsError = ListAlbumsErrors[keyof ListAlbumsErrors];
+
+export type ListAlbumsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AlbumPage;
+};
+
+export type ListAlbumsResponse = ListAlbumsResponses[keyof ListAlbumsResponses];
+
+export type GetAlbumData = {
+    body?: never;
+    path: {
+        /**
+         * Album Id
+         */
+        album_id: number;
+    };
+    query?: never;
+    url: '/api/albums/{album_id}';
+};
+
+export type GetAlbumErrors = {
+    /**
+     * Not Found
+     */
+    404: HttpError;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAlbumError = GetAlbumErrors[keyof GetAlbumErrors];
+
+export type GetAlbumResponses = {
+    /**
+     * Successful Response
+     */
+    200: AlbumDetail;
+};
+
+export type GetAlbumResponse = GetAlbumResponses[keyof GetAlbumResponses];
+
+export type GetAlbumArtData = {
+    body?: never;
+    path: {
+        /**
+         * Album Id
+         */
+        album_id: number;
+    };
+    query?: never;
+    url: '/api/albums/{album_id}/art';
+};
+
+export type GetAlbumArtErrors = {
+    /**
+     * Not Found
+     */
+    404: HttpError;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAlbumArtError = GetAlbumArtErrors[keyof GetAlbumArtErrors];
+
+export type GetAlbumArtResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};

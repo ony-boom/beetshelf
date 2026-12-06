@@ -10,3 +10,5 @@ All notable changes to this project are documented here. The format follows
 
 - Project skeleton: API and web UI showing library status, Docker image, Nix
   package and NixOS module.
+- Browse albums: search with plain text or a beets query, covers, and an album
+  page with its tracks.

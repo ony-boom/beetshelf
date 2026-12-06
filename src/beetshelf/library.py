@@ -2,16 +2,21 @@
 
 beets keeps its config and plugins in globals, so a process holds one `Beets`.
 Since beets 2.10, item paths resolve against a context variable set only in
-the thread that opened the library: code reading paths from another thread
-must run inside `lib.music_dir_context()`.
+the thread that opened the library, so methods reading paths bind it first.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from itertools import islice
 from pathlib import Path
 
 from beets import config, plugins
-from beets.library import Library
+from beets.dbcore import InvalidQueryError
+from beets.library import Album, Item, Library
+
+
+class QueryError(ValueError):
+    """A query beets can't parse."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -19,6 +24,47 @@ class LibraryStats:
     albums: int
     items: int
     directory: Path
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AlbumSummary:
+    id: int
+    album: str
+    albumartist: str
+    year: int | None
+    albumtypes: list[str]
+    tracks: int
+    # The cover file's mtime, so its URL changes with it. None without one.
+    art_version: int | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AlbumPage:
+    albums: list[AlbumSummary]
+    total: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Track:
+    id: int
+    disc: int
+    track: int
+    title: str
+    artist: str
+    length: float
+    format: str
+    bitrate: int
+    path: Path
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AlbumDetail(AlbumSummary):
+    label: str
+    country: str
+    genres: list[str]
+    mb_albumid: str
+    path: Path | None
+    items: list[Track]
 
 
 class Beets:
@@ -43,3 +89,90 @@ class Beets:
         return LibraryStats(
             albums=albums, items=items, directory=Path(os.fsdecode(self.lib.directory))
         )
+
+    def albums(self, query: str = "", *, offset: int = 0, limit: int = 60) -> AlbumPage:
+        """Albums matching a `beet ls -a` query, in the configured order."""
+        with self.lib.music_dir_context():
+            try:
+                results = self.lib.albums(query)
+            except InvalidQueryError as e:
+                raise QueryError(str(e)) from e
+            albums = list(islice(results, offset, offset + limit))
+            counts = self._track_counts([_id(album) for album in albums])
+            return AlbumPage(
+                albums=[_summary(album, counts.get(_id(album), 0)) for album in albums],
+                total=len(results),
+            )
+
+    def album(self, album_id: int) -> AlbumDetail | None:
+        with self.lib.music_dir_context():
+            album = self.lib.get_album(album_id)
+            if album is None:
+                return None
+            # By position: the default item sort starts with the artist.
+            items = sorted(album.items(), key=lambda item: (item.disc, item.track))
+            return AlbumDetail(
+                **asdict(_summary(album, len(items))),
+                label=album.label,
+                country=album.country,
+                genres=list(album.genres),
+                mb_albumid=album.mb_albumid,
+                path=Path(os.fsdecode(album.item_dir())) if items else None,
+                items=[_track(item) for item in items],
+            )
+
+    def art(self, album_id: int) -> Path | None:
+        with self.lib.music_dir_context():
+            album = self.lib.get_album(album_id)
+            path = album.art_filepath if album else None
+        return path if path and path.is_file() else None
+
+    def _track_counts(self, album_ids: list[int]) -> dict[int, int]:
+        if not album_ids:
+            return {}
+        marks = ",".join("?" * len(album_ids))
+        with self.lib.transaction() as tx:
+            rows = tx.query(
+                f"SELECT album_id, COUNT(*) FROM items WHERE album_id IN ({marks}) "  # noqa: S608
+                "GROUP BY album_id",
+                album_ids,
+            )
+        return {album_id: count for album_id, count in rows}
+
+
+def _summary(album: Album, tracks: int) -> AlbumSummary:
+    art = album.art_filepath
+    try:
+        art_version = art.stat().st_mtime_ns // 1_000_000 if art else None
+    except OSError:
+        art_version = None
+    return AlbumSummary(
+        id=_id(album),
+        album=album.album,
+        albumartist=album.albumartist,
+        year=album.year or None,
+        albumtypes=list(album.albumtypes),
+        tracks=tracks,
+        art_version=art_version,
+    )
+
+
+def _track(item: Item) -> Track:
+    return Track(
+        id=_id(item),
+        disc=item.disc,
+        track=item.track,
+        title=item.title,
+        artist=item.artist,
+        length=item.length,
+        format=item.format,
+        bitrate=item.bitrate,
+        path=item.filepath,
+    )
+
+
+def _id(model: Album | Item) -> int:
+    # Set on everything read from the library.
+    if model.id is None:
+        raise ValueError(f"{model!r} is not in the library")
+    return model.id
