@@ -6,6 +6,7 @@ the thread that opened the library, so methods reading paths bind it first.
 """
 
 import hashlib
+import logging
 import os
 from dataclasses import asdict, dataclass
 from itertools import islice
@@ -15,6 +16,8 @@ from beets import config, plugins
 from beets.dbcore import InvalidQueryError
 from beets.library import Album, Item, Library
 from mediafile import FileTypeError, ImageType, MediaFile, UnreadableFileError
+
+log = logging.getLogger(__name__)
 
 
 class QueryError(ValueError):
@@ -184,11 +187,18 @@ def _summary(album: Album, tracks: int, first: Path | None) -> AlbumSummary:
 
 def _embedded_art(path: Path) -> EmbeddedArt | None:
     try:
-        images = MediaFile(path).images or []
+        tags = MediaFile(path)
     except FileTypeError:
         return None
     except (OSError, UnreadableFileError) as e:
         raise CoverUnreadableError(path) from e
+    try:
+        images = tags.images or []
+    except Exception:
+        # Decoding a malformed picture can raise most anything; it stays
+        # malformed until the file changes.
+        log.warning("Ignoring the unreadable pictures in %s", path, exc_info=True)
+        return None
     front = [image for image in images if image.type == ImageType.front]
     image = (front or images or [None])[0]
     if image is None or not image.data:

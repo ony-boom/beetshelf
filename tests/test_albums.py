@@ -185,3 +185,21 @@ def test_get_album_art_unreadable_is_not_cached(
 
     assert art.status_code == 503
     assert "cache-control" not in art.headers
+
+
+def test_get_album_art_malformed_picture(
+    client: TestClient, beets: Beets, music: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    album = add_mp3_album(beets, music, cover=PNG)
+
+    class Malformed:
+        def __init__(self, path: Path) -> None:
+            pass
+
+        @property
+        def images(self) -> list[Image]:
+            raise ValueError("Incorrect padding")
+
+    monkeypatch.setattr("beetshelf.library.MediaFile", Malformed)
+
+    assert client.get(f"/api/albums/{album.id}/art").status_code == 404
