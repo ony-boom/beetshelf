@@ -15,13 +15,14 @@ classifiers = [
   "Topic :: Multimedia :: Sound/Audio",
   "Typing :: Typed",
 ]
-# Lower bounds are what nixpkgs ships, so the Nix package builds against it.
+# Lower bounds stay at or below what nixpkgs ships, so the Nix package builds
+# against the nixpkgs a NixOS config has, which may be some weeks old.
 dependencies = [
   # The importer API changes between minor releases.
   "beets>=2.14.1,<2.15",
   "fastapi>=0.141",
   "pydantic>=2.13",
-  "pydantic-settings>=2.14",
+  "pydantic-settings>=2.10",
   "structlog>=26.1",
   "uvicorn>=0.51",
 ]
@@ -34,7 +35,8 @@ Source = "https://github.com/ony-boom/beetshelf"
 Changelog = "https://github.com/ony-boom/beetshelf/blob/main/CHANGELOG.md"
 
 [build-system]
-requires = ["hatchling>=1.33"]
+# 1.27: license metadata (PEP 639).
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
