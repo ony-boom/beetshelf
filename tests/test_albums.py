@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -203,3 +204,19 @@ def test_get_album_art_malformed_picture(
     monkeypatch.setattr("beetshelf.library.MediaFile", Malformed)
 
     assert client.get(f"/api/albums/{album.id}/art").status_code == 404
+
+
+def test_art_version_changes_with_a_retag_that_keeps_mtime(
+    client: TestClient, beets: Beets, music: Path
+) -> None:
+    album = add_mp3_album(beets, music, cover=PNG)
+    track = music / "Joni Mitchell" / "Blue" / "01.mp3"
+    version = art_version(client, album)
+
+    # As a tagger keeping timestamps would: same size, same mtime, new file.
+    retagged = track.with_suffix(".tmp")
+    retagged.write_bytes(track.read_bytes().replace(PNG, PNG[:-1] + b"\x01"))
+    shutil.copystat(track, retagged)
+    retagged.replace(track)
+
+    assert art_version(client, album) != version

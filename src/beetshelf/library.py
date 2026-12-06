@@ -207,14 +207,16 @@ def _embedded_art(path: Path) -> EmbeddedArt | None:
 
 
 def _file_version(path: Path | None) -> str | None:
-    # The path too: album ids are reused, and a copied cover keeps its mtime.
+    # The change time, not mtime: taggers can keep a file's mtime, but any write
+    # or replacement changes its ctime or inode. The path too: album ids are
+    # reused.
     if path is None:
         return None
     try:
         stat = path.stat()
     except OSError:
         return None
-    key = os.fsencode(path) + f"\0{stat.st_mtime_ns}\0{stat.st_size}".encode()
+    key = os.fsencode(path) + f"\0{stat.st_ctime_ns}\0{stat.st_ino}\0{stat.st_size}".encode()
     return hashlib.blake2b(key, digest_size=8).hexdigest()
 
 
