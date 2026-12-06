@@ -220,3 +220,17 @@ def test_art_version_changes_with_a_retag_that_keeps_mtime(
     retagged.replace(track)
 
     assert art_version(client, album) != version
+
+
+def test_art_version_ignores_a_cover_path_that_is_not_a_file(
+    client: TestClient, beets: Beets, music: Path
+) -> None:
+    album = add_mp3_album(beets, music, cover=PNG)
+    version = art_version(client, album)
+
+    with beets.lib.music_dir_context():
+        album.artpath = bytes(music / "Joni Mitchell" / "Blue")
+        album.store()
+
+    assert art_version(client, album) == version
+    assert client.get(f"/api/albums/{album.id}/art").content == PNG

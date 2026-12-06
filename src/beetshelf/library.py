@@ -11,6 +11,7 @@ import os
 from dataclasses import asdict, dataclass
 from itertools import islice
 from pathlib import Path
+from stat import S_ISREG
 
 from beets import config, plugins
 from beets.dbcore import InvalidQueryError
@@ -215,6 +216,9 @@ def _file_version(path: Path | None) -> str | None:
     try:
         stat = path.stat()
     except OSError:
+        return None
+    if not S_ISREG(stat.st_mode):
+        # Not what art() would serve.
         return None
     key = os.fsencode(path) + f"\0{stat.st_ctime_ns}\0{stat.st_ino}\0{stat.st_size}".encode()
     return hashlib.blake2b(key, digest_size=8).hexdigest()
