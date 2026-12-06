@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Bundling JS is platform-independent, so do it once, natively.
-FROM --platform=$BUILDPLATFORM node:24-slim AS web
+FROM --platform=$BUILDPLATFORM node:26-slim AS web
 RUN npm install --global pnpm@12.9.0
 WORKDIR /web
 COPY web/package.json web/pnpm-lock.yaml ./
