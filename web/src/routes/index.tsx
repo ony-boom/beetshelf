@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { createFileRoute, Link, useLocation } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useLocation } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -25,8 +25,19 @@ export const Route = createFileRoute('/')({
         : undefined,
   }),
   loaderDeps: ({ search }) => search,
-  // Prefetch only: errors show under the search box, not as a page error.
-  loader: ({ context, deps }) => context.queryClient.query(albumsQuery(deps)).catch(() => {}),
+  loader: async ({ context, deps }) => {
+    // Errors show under the search box, not as a page error.
+    const data = await context.queryClient.query(albumsQuery(deps)).catch(() => undefined)
+    // Past the end, as from an old link to a library that has since shrunk.
+    const last = data && Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+    if (last && (deps.page ?? 1) > last) {
+      throw redirect({
+        to: '/',
+        search: { ...deps, page: last > 1 ? last : undefined },
+        replace: true,
+      })
+    }
+  },
   component: Albums,
 })
 
