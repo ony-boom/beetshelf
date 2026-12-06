@@ -1,0 +1,38 @@
+name: Nix hash
+
+# Renovate can't update nix/web.nix's dependency hash itself, so do it on its
+# branches whenever web/pnpm-lock.yaml changes.
+on:
+  pull_request:
+    paths: [web/pnpm-lock.yaml]
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: >-
+      startsWith(github.head_ref, 'renovate/')
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - run: nix run --inputs-from . nixpkgs#just -- web-hash
+      - name: Commit, and rerun CI
+        env:
+          BRANCH: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "nix: update web dependency hash"
+          git push origin "HEAD:$BRANCH"
+          # Pushes made with GITHUB_TOKEN don't trigger workflows; dispatches do.
+          gh workflow run ci.yml --ref "$BRANCH"

@@ -1,25 +1,51 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "lockFileMaintenance": { "enabled": true },
-  "nix": { "enabled": true },
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "nix": {
+    "enabled": true
+  },
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
       "description": "Pre-1.0, with breaking changes in minor releases",
-      "matchPackageNames": ["@hey-api/openapi-ts"],
+      "matchPackageNames": [
+        "@hey-api/openapi-ts"
+      ],
       "rangeStrategy": "pin"
     },
     {
       "description": "The importer API changes between minor releases",
-      "matchPackageNames": ["beets"],
-      "matchUpdateTypes": ["minor", "major"],
+      "matchPackageNames": [
+        "beets"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
       "dependencyDashboardApproval": true
     },
     {
       "description": "beets requires Python < 3.15",
-      "matchPackageNames": ["python"],
+      "matchPackageNames": [
+        "python"
+      ],
       "allowedVersions": "<3.15"
+    },
+    {
+      "description": "hey-api needs TypeScript's JS API, which 7 dropped",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
     }
+  ],
+  "gitIgnoredAuthors": [
+    "41898282+github-actions[bot]@users.noreply.github.com"
   ]
 }
