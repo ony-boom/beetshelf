@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 
 import { getAlbumOptions } from '@/client/@tanstack/react-query.gen'
 import { Cover } from '@/components/cover'
@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { ApiError } from '@/lib/api'
 
 const albumQuery = (id: number) => getAlbumOptions({ path: { album_id: id } })
 
@@ -20,8 +21,15 @@ export const Route = createFileRoute('/albums/$albumId')({
     parse: ({ albumId }) => ({ albumId: Number(albumId) }),
     stringify: ({ albumId }) => ({ albumId: String(albumId) }),
   },
-  loader: ({ context, params }) =>
-    context.queryClient.query({ ...albumQuery(params.albumId), staleTime: 'static' }),
+  loader: async ({ context, params }) => {
+    if (!Number.isInteger(params.albumId)) throw notFound()
+    try {
+      return await context.queryClient.query({ ...albumQuery(params.albumId), staleTime: 'static' })
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) throw notFound()
+      throw error
+    }
+  },
   component: Album,
 })
 

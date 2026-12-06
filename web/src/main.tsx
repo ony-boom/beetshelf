@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { client } from './client/client.gen'
+import { NotFound } from './components/not-found'
 import { ApiError, retryable } from './lib/api'
 import { routeTree } from './routeTree.gen'
 import './index.css'
@@ -29,6 +30,7 @@ const router = createRouter({
   // Loaders fill the query cache; let TanStack Query decide what's stale.
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  defaultNotFoundComponent: NotFound,
 })
 
 declare module '@tanstack/react-router' {
