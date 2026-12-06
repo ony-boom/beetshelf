@@ -14,11 +14,15 @@ from pathlib import Path
 from beets import config, plugins
 from beets.dbcore import InvalidQueryError
 from beets.library import Album, Item, Library
-from mediafile import ImageType, MediaFile, UnreadableFileError
+from mediafile import FileTypeError, ImageType, MediaFile, UnreadableFileError
 
 
 class QueryError(ValueError):
     """A query beets can't parse."""
+
+
+class CoverUnreadableError(Exception):
+    """A track that may embed a cover can't be read now."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +137,10 @@ class Beets:
             )
 
     def art(self, album_id: int) -> Path | EmbeddedArt | None:
-        """The album's cover file, or else the cover its first track embeds."""
+        """The album's cover file, or else the cover its first track embeds.
+
+        Raises `CoverUnreadableError` if that track can't be read.
+        """
         with self.lib.music_dir_context():
             album = self.lib.get_album(album_id)
             if album is None:
@@ -141,7 +148,8 @@ class Beets:
             if (path := album.art_filepath) and path.is_file():
                 return path
             first = self._tracks([album_id]).get(album_id)
-        return _embedded_art(first[1]) if first else None
+        # A missing file is no cover, as for its version.
+        return _embedded_art(first[1]) if first and first[1].is_file() else None
 
     def _tracks(self, album_ids: list[int]) -> dict[int, tuple[int, Path]]:
         """Each album's number of tracks, and its first one."""
@@ -177,8 +185,10 @@ def _summary(album: Album, tracks: int, first: Path | None) -> AlbumSummary:
 def _embedded_art(path: Path) -> EmbeddedArt | None:
     try:
         images = MediaFile(path).images or []
-    except (OSError, UnreadableFileError):
+    except FileTypeError:
         return None
+    except (OSError, UnreadableFileError) as e:
+        raise CoverUnreadableError(path) from e
     front = [image for image in images if image.type == ImageType.front]
     image = (front or images or [None])[0]
     if image is None or not image.data:

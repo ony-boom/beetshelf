@@ -357,6 +357,10 @@ export type GetAlbumArtErrors = {
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * Service Unavailable
+     */
+    503: HttpError;
 };
 
 export type GetAlbumArtError = GetAlbumArtErrors[keyof GetAlbumArtErrors];

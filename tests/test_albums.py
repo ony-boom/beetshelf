@@ -169,3 +169,19 @@ def test_album_list_and_page_agree_on_the_first_track(
     listed = client.get("/api/albums", params={"q": "Mix"}).json()["albums"][0]
 
     assert listed["art_version"] == art_version(client, album)
+
+
+def test_get_album_art_unreadable_is_not_cached(
+    client: TestClient, beets: Beets, music: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    album = add_mp3_album(beets, music, cover=PNG)
+    version = art_version(client, album)
+
+    def unreadable(path: Path) -> None:
+        raise OSError(5, "Input/output error", str(path))
+
+    monkeypatch.setattr("beetshelf.library.MediaFile", unreadable)
+    art = client.get(f"/api/albums/{album.id}/art", params={"v": version})
+
+    assert art.status_code == 503
+    assert "cache-control" not in art.headers

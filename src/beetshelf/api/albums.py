@@ -1,14 +1,22 @@
 from pathlib import Path
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from beetshelf.api.deps import BeetsDep
 from beetshelf.api.errors import responses
-from beetshelf.library import AlbumDetail, AlbumPage, EmbeddedArt, QueryError
+from beetshelf.library import (
+    AlbumDetail,
+    AlbumPage,
+    CoverUnreadableError,
+    EmbeddedArt,
+    QueryError,
+)
 
 router = APIRouter(prefix="/albums", tags=["albums"])
+log = structlog.get_logger()
 
 
 @router.get("", responses=responses(400))
@@ -34,17 +42,23 @@ def get_album(beets: BeetsDep, album_id: int) -> AlbumDetail:
 @router.get(
     "/{album_id}/art",
     response_class=Response,
-    responses={200: {"content": {"image/*": {}}}, **responses(404)},
+    responses={200: {"content": {"image/*": {}}}, **responses(404, 503)},
 )
 def get_album_art(
     beets: BeetsDep,
     album_id: int,
     v: Annotated[str | None, Query(description="The album's `art_version`")] = None,
 ) -> Response:
+    try:
+        cover = beets.art(album_id)
+    except CoverUnreadableError as e:
+        log.warning("cover unreadable", album_id=album_id, path=str(e), exc_info=e.__cause__)
+        # Not cached: it may be readable next time.
+        return JSONResponse({"detail": "Couldn't read the cover"}, status_code=503)
     # A versioned URL's answer never changes, a 404 included: a new cover is a
     # new version.
     headers = {"Cache-Control": "public, max-age=31536000, immutable"} if v else {}
-    match beets.art(album_id):
+    match cover:
         case Path() as path:
             return FileResponse(path, headers=headers)
         case EmbeddedArt(data, mime_type):
