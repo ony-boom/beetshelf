@@ -6,7 +6,10 @@ import { createRoot } from 'react-dom/client'
 import { routeTree } from './routeTree.gen'
 import './index.css'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  // Long enough that what a loader fetched is still fresh when the page mounts.
+  defaultOptions: { queries: { staleTime: 30_000 } },
+})
 
 const router = createRouter({
   routeTree,
