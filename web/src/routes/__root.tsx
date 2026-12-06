@@ -25,6 +25,11 @@ function Root() {
       <main className="mx-auto max-w-6xl p-4 sm:p-6">
         <Outlet />
       </main>
+      {data && (
+        <footer className="mx-auto max-w-6xl px-4 pb-6 text-xs text-muted-foreground sm:px-6">
+          beetshelf {data.version}, beets {data.beets_version}
+        </footer>
+      )}
     </div>
   )
 }
