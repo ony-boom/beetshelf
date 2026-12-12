@@ -24,7 +24,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     fetcherVersion = 4;
-    hash = "sha256-Wk20vdRu7LQ3FSq/Gysfxxxo6huTaggGsUmEGF2jlis=";
+    hash = "sha256-Jn3zazgvDmR1CFZQBhLVPLCSPhF15jGUmZkhMWZQP+Q=";
   };
 
   # Type checking is CI's job; this only bundles.
